@@ -3,8 +3,6 @@ package io.github.projectunified.craftconfig.annotation.converter;
 import io.github.projectunified.craftconfig.annotation.ConfigPath;
 import org.jetbrains.annotations.NotNull;
 
-import java.lang.reflect.InvocationTargetException;
-
 /**
  * The converter for {@link ConfigPath} to convert the object to the raw value stored in the config and vice versa
  */
@@ -20,8 +18,7 @@ public interface Converter {
     static Converter createConverterSafe(Class<? extends Converter> converterClass) {
         try {
             return converterClass.getDeclaredConstructor().newInstance();
-        } catch (InstantiationException | IllegalAccessException | InvocationTargetException |
-                 NoSuchMethodException e) {
+        } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
     }

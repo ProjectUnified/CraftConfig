@@ -1,5 +1,6 @@
 package io.github.projectunified.craftconfig.annotation.converter.manager;
 
+import io.github.projectunified.craftconfig.annotation.ConfigConverter;
 import io.github.projectunified.craftconfig.annotation.converter.Converter;
 import io.github.projectunified.craftconfig.annotation.converter.ConverterProvider;
 import io.github.projectunified.craftconfig.annotation.converter.impl.*;
@@ -18,10 +19,12 @@ import java.util.*;
 public final class DefaultConverterManager {
     private static final List<ConverterProvider> PROVIDERS = new ArrayList<>();
     private static final Map<Type, Converter> CONVERTER_MAP = new HashMap<>();
+    private static final Converter DEFAULT_CONVERTER = new DefaultConverter();
 
     static {
         registerProvider(new PrimitiveConverterProvider());
         registerProvider(new DefaultArrayConverterProvider());
+        registerProvider(new DefaultGenericConverterProvider());
         registerProvider(new EnumConverterProvider());
         registerConverter(String.class, new SimpleConverter(Objects::toString));
         registerConverter(URI.class, StringConverter.of(URI::create, URI::toString));
@@ -77,19 +80,29 @@ public final class DefaultConverterManager {
      */
     public static Converter getConverterIfDefault(Type type, Converter converter) {
         if (converter instanceof DefaultConverter) {
-            if (CONVERTER_MAP.containsKey(type)) {
-                return CONVERTER_MAP.get(type);
+            Converter existing = CONVERTER_MAP.get(type);
+            if (existing != null) {
+                return existing;
             }
 
             if (type instanceof Class) {
-                Class<?> clazz = (Class<?>) type;
-                for (ConverterProvider provider : PROVIDERS) {
-                    Optional<Converter> optionalConverter = provider.getConverter(clazz);
-                    if (optionalConverter.isPresent()) {
-                        Converter finalConverter = optionalConverter.get();
+                ConfigConverter annotation = ((Class<?>) type).getAnnotation(ConfigConverter.class);
+                if (annotation != null) {
+                    Converter annotatedConverter = Converter.createConverterSafe(annotation.value());
+                    CONVERTER_MAP.put(type, annotatedConverter);
+                    return annotatedConverter;
+                }
+            }
+
+            for (ConverterProvider provider : PROVIDERS) {
+                Optional<Converter> optionalConverter = provider.getConverter(type);
+                if (optionalConverter.isPresent()) {
+                    Converter finalConverter = optionalConverter.get();
+                    // Parameterized converters depend on their element converters, so they cannot be cached safely
+                    if (type instanceof Class) {
                         CONVERTER_MAP.put(type, finalConverter);
-                        return finalConverter;
                     }
+                    return finalConverter;
                 }
             }
         }
@@ -114,6 +127,6 @@ public final class DefaultConverterManager {
      * @return the converter
      */
     public static Converter getConverter(Type type) {
-        return getConverterIfDefault(type, new DefaultConverter());
+        return getConverterIfDefault(type, DEFAULT_CONVERTER);
     }
 }

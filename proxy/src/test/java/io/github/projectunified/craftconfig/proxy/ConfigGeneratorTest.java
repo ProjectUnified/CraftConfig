@@ -17,7 +17,12 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -494,6 +499,38 @@ class ConfigGeneratorTest {
         assertEquals(42.0, proxy.number().doubleValue(), 0.001);
     }
 
+    @Test
+    void genericCollectionAndMapConvertElements() {
+        config.node("numbers").set(Arrays.asList("1", "2", "3"));
+        config.node("materials").set(Arrays.asList("stone", "diamond"));
+        Map<String, Object> counts = new LinkedHashMap<>();
+        counts.put("a", "1");
+        counts.put("b", "2");
+        config.node("counts").set(counts);
+        config.node("nested").set(Arrays.asList(Arrays.asList("1", "2"), Collections.singletonList("3")));
+
+        GenericCollectionConfig proxy = ConfigGenerator.newInstance(GenericCollectionConfig.class, config, false);
+        assertEquals(Arrays.asList(1, 2, 3), proxy.numbers());
+        assertEquals(new HashSet<>(Arrays.asList(Material.STONE, Material.DIAMOND)), new HashSet<>(proxy.materials()));
+        assertEquals(Integer.valueOf(1), proxy.counts().get("a"));
+        assertEquals(Integer.valueOf(2), proxy.counts().get("b"));
+        assertEquals(Arrays.asList(Arrays.asList(1, 2), Collections.singletonList(3)), proxy.nested());
+    }
+
+    @Test
+    void genericCollectionAndMapSetterRoundTrip() {
+        GenericCollectionConfig proxy = ConfigGenerator.newInstance(GenericCollectionConfig.class, config, false);
+        proxy.numbers(Arrays.asList(4, 5));
+        proxy.materials(Collections.singletonList(Material.ARROW));
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        counts.put("x", 9);
+        proxy.counts(counts);
+
+        assertEquals(Arrays.asList(4, 5), proxy.numbers());
+        assertEquals(Collections.singletonList(Material.ARROW), proxy.materials());
+        assertEquals(Integer.valueOf(9), proxy.counts().get("x"));
+    }
+
     // === Converter Tests ===
 
     @Test
@@ -570,6 +607,35 @@ class ConfigGeneratorTest {
 
         assertEquals("newChild", config.node("Settings", "childSetting").get(String.class));
         assertEquals("newParent", config.node("Settings", "parentSetting").get(String.class));
+    }
+
+    @ConfigNode
+    public interface GenericCollectionConfig {
+        @ConfigPath("numbers")
+        default List<Integer> numbers() {
+            return Collections.emptyList();
+        }
+
+        void numbers(List<Integer> value);
+
+        @ConfigPath("materials")
+        default List<Material> materials() {
+            return Collections.emptyList();
+        }
+
+        void materials(List<Material> value);
+
+        @ConfigPath("counts")
+        default Map<String, Integer> counts() {
+            return Collections.emptyMap();
+        }
+
+        void counts(Map<String, Integer> value);
+
+        @ConfigPath("nested")
+        default List<List<Integer>> nested() {
+            return Collections.emptyList();
+        }
     }
 
     @ConfigNode

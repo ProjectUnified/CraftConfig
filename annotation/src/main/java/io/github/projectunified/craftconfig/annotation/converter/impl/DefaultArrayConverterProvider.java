@@ -12,62 +12,53 @@ import java.util.Optional;
  * A {@link Converter} to convert an array
  */
 public class DefaultArrayConverterProvider implements ConverterProvider {
-    @Override
-    public Optional<Converter> getConverter(Class<?> type) {
-        Class<?> componentClass = type.getComponentType();
-        if (componentClass == null) return Optional.empty();
-        Converter converter = DefaultConverterManager.getConverter(componentClass);
-
-        Converter arrayConverter = new Converter() {
+    private static Converter createConverter(Class<?> componentClass, Converter elementConverter) {
+        return new Converter() {
             @Override
             public Object convert(Object raw) {
                 if (raw == null) {
                     return null;
                 }
-                Class<?> rawClass = raw.getClass();
-                if (rawClass.isArray()) {
-                    Object parsedArray = Array.newInstance(componentClass, Array.getLength(raw));
-                    for (int i = 0; i < Array.getLength(raw); i++) {
-                        Object value = Array.get(raw, i);
-                        Object parsedValue = converter.convert(value);
-                        Array.set(parsedArray, i, parsedValue);
+                Object[] elements;
+                if (raw.getClass().isArray()) {
+                    int length = Array.getLength(raw);
+                    elements = new Object[length];
+                    for (int i = 0; i < length; i++) {
+                        elements[i] = Array.get(raw, i);
                     }
-                    return parsedArray;
                 } else if (raw instanceof Collection) {
-                    Collection<?> collection = (Collection<?>) raw;
-                    Object parsedArray = Array.newInstance(componentClass, collection.size());
-                    int size = collection.size();
-                    for (int i = 0; i < size; i++) {
-                        Object value = collection.toArray()[i];
-                        Object parsedValue = converter.convert(value);
-                        Array.set(parsedArray, i, parsedValue);
-                    }
-                    return parsedArray;
+                    elements = ((Collection<?>) raw).toArray();
                 } else {
                     return null;
                 }
+                Object result = Array.newInstance(componentClass, elements.length);
+                for (int i = 0; i < elements.length; i++) {
+                    Array.set(result, i, elementConverter.convert(elements[i]));
+                }
+                return result;
             }
 
             @Override
             public Object convertToRaw(Object value) {
-                if (value == null) {
+                if (value == null || !value.getClass().isArray()) {
                     return null;
                 }
-                Class<?> valueClass = value.getClass();
-                if (valueClass.isArray()) {
-                    Object[] rawArray = new Object[Array.getLength(value)];
-                    for (int i = 0; i < Array.getLength(value); i++) {
-                        Object element = Array.get(value, i);
-                        Object rawElement = converter.convertToRaw(element);
-                        rawArray[i] = rawElement;
-                    }
-                    return rawArray;
-                } else {
-                    return null;
+                int length = Array.getLength(value);
+                Object[] rawArray = new Object[length];
+                for (int i = 0; i < length; i++) {
+                    rawArray[i] = elementConverter.convertToRaw(Array.get(value, i));
                 }
+                return rawArray;
             }
         };
+    }
 
-        return Optional.of(arrayConverter);
+    @Override
+    public Optional<Converter> getConverter(Class<?> type) {
+        Class<?> componentClass = type.getComponentType();
+        if (componentClass == null) {
+            return Optional.empty();
+        }
+        return Optional.of(createConverter(componentClass, DefaultConverterManager.getConverter(componentClass)));
     }
 }

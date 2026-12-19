@@ -226,7 +226,7 @@ public class ConfigInvocationHandler<T> implements InvocationHandler {
         }
 
         ConfigPath configPath = method.getAnnotation(ConfigPath.class);
-        Converter converter = resolveConverter(method.getParameterTypes()[0], configPath);
+        Converter converter = resolveConverter(method.getGenericParameterTypes()[0], configPath);
 
         node.node(path).set(converter.convertToRaw(value));
         cachedValues.remove(Arrays.asList(path));
