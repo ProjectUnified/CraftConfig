@@ -13,6 +13,19 @@ import java.util.Map;
  * Some utilities for Gson
  */
 public final class GsonUtil {
+    private static final boolean IS_PARSER_STATIC;
+
+    static {
+        boolean isParserStatic;
+        try {
+            JsonParser.class.getDeclaredMethod("parseString", String.class);
+            isParserStatic = true;
+        } catch (NoSuchMethodException e) {
+            isParserStatic = false;
+        }
+        IS_PARSER_STATIC = isParserStatic;
+    }
+
     private GsonUtil() {
     }
 
@@ -22,8 +35,14 @@ public final class GsonUtil {
      * @param string the string
      * @return the {@link JsonElement}
      */
+    @SuppressWarnings("deprecation")
     public static JsonElement parse(String string) {
-        return JsonParser.parseString(string);
+        if (IS_PARSER_STATIC) {
+            return JsonParser.parseString(string);
+        } else {
+            JsonParser parser = new JsonParser();
+            return parser.parse(string);
+        }
     }
 
     /**
@@ -32,8 +51,14 @@ public final class GsonUtil {
      * @param reader the reader
      * @return the {@link JsonElement}
      */
+    @SuppressWarnings("deprecation")
     public static JsonElement parse(Reader reader) {
-        return JsonParser.parseReader(reader);
+        if (IS_PARSER_STATIC) {
+            return JsonParser.parseReader(reader);
+        } else {
+            JsonParser parser = new JsonParser();
+            return parser.parse(reader);
+        }
     }
 
     /**
@@ -42,8 +67,14 @@ public final class GsonUtil {
      * @param reader the reader
      * @return the {@link JsonElement}
      */
+    @SuppressWarnings("deprecation")
     public static JsonElement parse(JsonReader reader) {
-        return JsonParser.parseReader(reader);
+        if (IS_PARSER_STATIC) {
+            return JsonParser.parseReader(reader);
+        } else {
+            JsonParser parser = new JsonParser();
+            return parser.parse(reader);
+        }
     }
 
     /**
