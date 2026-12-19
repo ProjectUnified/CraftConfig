@@ -1,6 +1,7 @@
 package io.github.projectunified.craftconfig.proxy;
 
 import io.github.projectunified.craftconfig.annotation.Comment;
+import io.github.projectunified.craftconfig.annotation.ConfigConverter;
 import io.github.projectunified.craftconfig.annotation.ConfigNode;
 import io.github.projectunified.craftconfig.annotation.ConfigPath;
 import io.github.projectunified.craftconfig.annotation.StickyValue;
@@ -518,6 +519,16 @@ class ConfigGeneratorTest {
     }
 
     @Test
+    void genericTypeArgumentAnnotationUsesCustomConverter() {
+        config.node("tagged").set(Collections.singletonList("hello"));
+        GenericCollectionConfig proxy = ConfigGenerator.newInstance(GenericCollectionConfig.class, config, false);
+        assertEquals("hello", proxy.tagged().get(0).value);
+
+        proxy.tagged(Collections.singletonList(new TaggedValue("world")));
+        assertEquals("world", proxy.tagged().get(0).value);
+    }
+
+    @Test
     void genericCollectionAndMapSetterRoundTrip() {
         GenericCollectionConfig proxy = ConfigGenerator.newInstance(GenericCollectionConfig.class, config, false);
         proxy.numbers(Arrays.asList(4, 5));
@@ -635,6 +646,33 @@ class ConfigGeneratorTest {
         @ConfigPath("nested")
         default List<List<Integer>> nested() {
             return Collections.emptyList();
+        }
+
+        @ConfigPath("tagged")
+        default List<@ConfigConverter(TaggedValueConverter.class) TaggedValue> tagged() {
+            return Collections.emptyList();
+        }
+
+        void tagged(List<@ConfigConverter(TaggedValueConverter.class) TaggedValue> value);
+    }
+
+    public static class TaggedValue {
+        final String value;
+
+        TaggedValue(String value) {
+            this.value = value;
+        }
+    }
+
+    public static class TaggedValueConverter implements Converter {
+        @Override
+        public Object convert(Object raw) {
+            return raw == null ? null : new TaggedValue(raw.toString());
+        }
+
+        @Override
+        public Object convertToRaw(Object value) {
+            return value == null ? null : ((TaggedValue) value).value;
         }
     }
 

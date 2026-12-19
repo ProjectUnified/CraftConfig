@@ -4,6 +4,8 @@ import io.github.projectunified.craftconfig.annotation.converter.Converter;
 import io.github.projectunified.craftconfig.annotation.converter.ConverterProvider;
 import io.github.projectunified.craftconfig.annotation.converter.manager.DefaultConverterManager;
 
+import java.lang.reflect.AnnotatedParameterizedType;
+import java.lang.reflect.AnnotatedType;
 import java.lang.reflect.Array;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
@@ -143,9 +145,34 @@ public class DefaultGenericConverterProvider implements ConverterProvider {
         };
     }
 
+    private static Converter getAnnotatedArgument(AnnotatedType type, int index) {
+        if (type instanceof AnnotatedParameterizedType) {
+            AnnotatedType[] args = ((AnnotatedParameterizedType) type).getAnnotatedActualTypeArguments();
+            if (args.length > index) {
+                return DefaultConverterManager.getConverter(args[index]);
+            }
+        }
+        return DefaultConverterManager.getConverter(Object.class);
+    }
+
     @Override
     public Optional<Converter> getConverter(Class<?> type) {
         return getConverter((Type) type);
+    }
+
+    @Override
+    public Optional<Converter> getConverter(AnnotatedType type) {
+        Class<?> rawType = rawClass(type.getType());
+        if (rawType == null) {
+            return Optional.empty();
+        }
+        if (Collection.class.isAssignableFrom(rawType)) {
+            return Optional.of(createCollectionConverter(rawType, getAnnotatedArgument(type, 0)));
+        }
+        if (Map.class.isAssignableFrom(rawType)) {
+            return Optional.of(createMapConverter(rawType, getAnnotatedArgument(type, 0), getAnnotatedArgument(type, 1)));
+        }
+        return Optional.empty();
     }
 
     @Override

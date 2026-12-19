@@ -9,6 +9,7 @@ import io.github.projectunified.craftconfig.annotation.converter.manager.Default
 import io.github.projectunified.craftconfig.common.Config;
 import io.github.projectunified.craftconfig.common.ConfigNode;
 
+import java.lang.reflect.AnnotatedType;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -39,7 +40,7 @@ public class ConfigInvocationHandler<T> implements InvocationHandler {
         }
     }
 
-    private static Converter resolveConverter(java.lang.reflect.Type returnType, ConfigPath configPath) {
+    private static Converter resolveConverter(AnnotatedType returnType, ConfigPath configPath) {
         return DefaultConverterManager.getConverterIfDefault(
                 returnType,
                 configPath != null ? configPath.converter() : DefaultConverter.class);
@@ -130,7 +131,7 @@ public class ConfigInvocationHandler<T> implements InvocationHandler {
                 continue;
             }
 
-            Converter converter = resolveConverter(method.getGenericReturnType(), configPath);
+            Converter converter = resolveConverter(method.getAnnotatedReturnType(), configPath);
             Object defaultValue = invokeDefaultMethod(null, method);
             ConfigNode childNode = node.node(path);
 
@@ -182,7 +183,7 @@ public class ConfigInvocationHandler<T> implements InvocationHandler {
 
             if (value == null || childPathNode.exists()) continue;
 
-            Converter converter = resolveConverter(method.getGenericReturnType(), configPath);
+            Converter converter = resolveConverter(method.getAnnotatedReturnType(), configPath);
             childPathNode.set(converter.convertToRaw(value));
         }
     }
@@ -207,7 +208,7 @@ public class ConfigInvocationHandler<T> implements InvocationHandler {
             return cachedValues.get(pathKey);
         }
 
-        Converter converter = resolveConverter(method.getGenericReturnType(), configPath);
+        Converter converter = resolveConverter(method.getAnnotatedReturnType(), configPath);
         Object rawValue = node.node(path).getNormalized();
         Object value = converter.convert(rawValue);
         Object result = value != null ? value : invokeDefaultMethod(proxy, method);
@@ -226,7 +227,7 @@ public class ConfigInvocationHandler<T> implements InvocationHandler {
         }
 
         ConfigPath configPath = method.getAnnotation(ConfigPath.class);
-        Converter converter = resolveConverter(method.getGenericParameterTypes()[0], configPath);
+        Converter converter = resolveConverter(method.getAnnotatedParameterTypes()[0], configPath);
 
         node.node(path).set(converter.convertToRaw(value));
         cachedValues.remove(Arrays.asList(path));

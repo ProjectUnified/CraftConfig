@@ -10,8 +10,9 @@ import java.lang.annotation.Target;
 /**
  * Declares the converter for a custom value type.
  * Applies wherever the type is used, including as a collection element or map key/value.
+ * Can also be placed on a generic type argument, e.g. {@code List<@ConfigConverter(MyConverter.class) MyValue>}.
  */
-@Target(ElementType.TYPE)
+@Target({ElementType.TYPE, ElementType.TYPE_USE})
 @Retention(RetentionPolicy.RUNTIME)
 public @interface ConfigConverter {
     /**
